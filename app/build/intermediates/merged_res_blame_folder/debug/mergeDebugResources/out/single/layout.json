@@ -1,0 +1,34 @@
+[
+    {
+        "merged": "com.moodz.app-mergeDebugResources-3:/layout/fragment_sleep.xml",
+        "source": "com.moodz.app-main-6:/layout/fragment_sleep.xml"
+    },
+    {
+        "merged": "com.moodz.app-mergeDebugResources-3:/layout/fragment_profile.xml",
+        "source": "com.moodz.app-main-6:/layout/fragment_profile.xml"
+    },
+    {
+        "merged": "com.moodz.app-mergeDebugResources-3:/layout/activity_main.xml",
+        "source": "com.moodz.app-main-6:/layout/activity_main.xml"
+    },
+    {
+        "merged": "com.moodz.app-mergeDebugResources-3:/layout/fragment_activity.xml",
+        "source": "com.moodz.app-main-6:/layout/fragment_activity.xml"
+    },
+    {
+        "merged": "com.moodz.app-mergeDebugResources-3:/layout/item_exercise.xml",
+        "source": "com.moodz.app-main-6:/layout/item_exercise.xml"
+    },
+    {
+        "merged": "com.moodz.app-mergeDebugResources-3:/layout/fragment_home.xml",
+        "source": "com.moodz.app-main-6:/layout/fragment_home.xml"
+    },
+    {
+        "merged": "com.moodz.app-mergeDebugResources-3:/layout/activity_login.xml",
+        "source": "com.moodz.app-main-6:/layout/activity_login.xml"
+    },
+    {
+        "merged": "com.moodz.app-mergeDebugResources-3:/layout/fragment_health.xml",
+        "source": "com.moodz.app-main-6:/layout/fragment_health.xml"
+    }
+]

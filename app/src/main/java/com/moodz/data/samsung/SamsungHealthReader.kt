@@ -2,6 +2,7 @@ package com.moodz.data.samsung
 
 import android.util.Log
 import com.samsung.android.sdk.health.data.HealthDataStore
+import com.samsung.android.sdk.health.data.data.AggregateOperation
 import com.samsung.android.sdk.health.data.helper.aggregate
 import com.samsung.android.sdk.health.data.helper.read
 import com.samsung.android.sdk.health.data.request.*
@@ -21,7 +22,6 @@ class SamsungHealthReader(private val store: HealthDataStore) {
     suspend fun readAll(sinceMs: Long): SyncRequest {
         val start = LocalDateTime.ofInstant(Instant.ofEpochMilli(sinceMs), zone)
         val end = LocalDateTime.now(zone)
-
         return SyncRequest(
             last_sync = isoFormat.format(start),
             activity = readActivity(start, end),
@@ -32,6 +32,9 @@ class SamsungHealthReader(private val store: HealthDataStore) {
         )
     }
 
+    // ── Atividade via agregação diária ────────────────────────────────────────
+    // AggregatedData tem métodos internos no Kotlin metadata — acesso via reflexão
+
     private suspend fun readActivity(start: LocalDateTime, end: LocalDateTime): List<ActivityItem> {
         val filter = LocalTimeFilter.of(start, end)
         val group = LocalTimeGroup.of(LocalTimeGroupUnit.DAILY, 1)
@@ -41,33 +44,47 @@ class SamsungHealthReader(private val store: HealthDataStore) {
         val distanceMap = mutableMapOf<String, Float>()
         val activeTimeMap = mutableMapOf<String, Long>()
 
-        safeRead("passos") {
-            store.aggregate(DataTypes.STEPS.TOTAL) { setLocalTimeFilterWithGroup(filter, group) }
+        safeAgg("passos") {
+            val op: AggregateOperation<Long, AggregateRequest.LocalTimeBuilder<Long>> =
+                DataType.StepsType.TOTAL
+            store.aggregate(op) { setLocalTimeFilterWithGroup(filter, group) }
                 .dataList.forEach { d ->
-                    stepsMap[dateFormat.format(d.startLocalDateTime)] = (d.value as? Long) ?: 0L
+                    val t = d.reflectInstant("getStartTime") ?: return@forEach
+                    val v = d.reflectValue<Long>("getValue") ?: return@forEach
+                    stepsMap[dateFormat.format(LocalDateTime.ofInstant(t, zone))] = v
                 }
         }
 
-        safeRead("calorias") {
-            store.aggregate(DataTypes.ACTIVITY_SUMMARY.TOTAL_CALORIES_BURNED) { setLocalTimeFilterWithGroup(filter, group) }
+        safeAgg("calorias") {
+            val op: AggregateOperation<Float, AggregateRequest.LocalTimeBuilder<Float>> =
+                DataType.ActivitySummaryType.TOTAL_CALORIES_BURNED
+            store.aggregate(op) { setLocalTimeFilterWithGroup(filter, group) }
                 .dataList.forEach { d ->
-                    caloriesMap[dateFormat.format(d.startLocalDateTime)] = (d.value as? Float) ?: 0f
+                    val t = d.reflectInstant("getStartTime") ?: return@forEach
+                    val v = d.reflectValue<Float>("getValue") ?: return@forEach
+                    caloriesMap[dateFormat.format(LocalDateTime.ofInstant(t, zone))] = v
                 }
         }
 
-        safeRead("distância") {
-            store.aggregate(DataTypes.ACTIVITY_SUMMARY.TOTAL_DISTANCE) { setLocalTimeFilterWithGroup(filter, group) }
+        safeAgg("distância") {
+            val op: AggregateOperation<Float, AggregateRequest.LocalTimeBuilder<Float>> =
+                DataType.ActivitySummaryType.TOTAL_DISTANCE
+            store.aggregate(op) { setLocalTimeFilterWithGroup(filter, group) }
                 .dataList.forEach { d ->
-                    distanceMap[dateFormat.format(d.startLocalDateTime)] = (d.value as? Float) ?: 0f
+                    val t = d.reflectInstant("getStartTime") ?: return@forEach
+                    val v = d.reflectValue<Float>("getValue") ?: return@forEach
+                    distanceMap[dateFormat.format(LocalDateTime.ofInstant(t, zone))] = v
                 }
         }
 
-        safeRead("tempo ativo") {
-            store.aggregate(DataTypes.ACTIVITY_SUMMARY.TOTAL_ACTIVE_TIME) { setLocalTimeFilterWithGroup(filter, group) }
+        safeAgg("tempo ativo") {
+            val op: AggregateOperation<Duration, AggregateRequest.LocalTimeBuilder<Duration>> =
+                DataType.ActivitySummaryType.TOTAL_ACTIVE_TIME
+            store.aggregate(op) { setLocalTimeFilterWithGroup(filter, group) }
                 .dataList.forEach { d ->
-                    (d.value as? Duration)?.let {
-                        activeTimeMap[dateFormat.format(d.startLocalDateTime)] = it.toMinutes()
-                    }
+                    val t = d.reflectInstant("getStartTime") ?: return@forEach
+                    val v = d.reflectValue<Duration>("getValue") ?: return@forEach
+                    activeTimeMap[dateFormat.format(LocalDateTime.ofInstant(t, zone))] = v.toMinutes()
                 }
         }
 
@@ -83,78 +100,96 @@ class SamsungHealthReader(private val store: HealthDataStore) {
         }
     }
 
+    // ── Exercícios ────────────────────────────────────────────────────────────
+
     private suspend fun readExercises(start: LocalDateTime, end: LocalDateTime): List<ExerciseItem> {
         val filter = LocalTimeFilter.of(start, end)
-        return safeReadList("exercícios") {
+        return safeRead("exercícios") {
             store.read(DataTypes.EXERCISE) { setLocalTimeFilter(filter) }
                 .dataList.flatMap { point ->
-                    (point.getValue(DataTypes.EXERCISE.SESSIONS) ?: emptyList()).map { session ->
+                    @Suppress("UNCHECKED_CAST")
+                    val sessions = point.getValue(DataType.ExerciseType.SESSIONS)
+                        as? List<com.samsung.android.sdk.health.data.data.entries.ExerciseSession>
+                        ?: emptyList()
+                    sessions.map { s ->
                         ExerciseItem(
-                            started_at = session.startTime?.toLocalIso(),
-                            ended_at = session.endTime?.toLocalIso(),
-                            type = mapExerciseType(session.exerciseType),
-                            duration_minutes = session.duration?.toMinutes()?.toInt(),
-                            calories = session.calories.toDouble().takeIf { it > 0 },
-                            avg_heart_rate = session.meanHeartRate?.toInt(),
-                            max_heart_rate = session.maxHeartRate?.toInt()
+                            started_at = s.startTime?.toIso(),
+                            ended_at = s.endTime?.toIso(),
+                            type = mapExerciseType(s.exerciseType),
+                            duration_minutes = s.duration?.toMinutes()?.toInt(),
+                            calories = s.calories.toDouble().takeIf { it > 0.0 },
+                            avg_heart_rate = s.meanHeartRate?.toInt(),
+                            max_heart_rate = s.maxHeartRate?.toInt()
                         )
                     }
                 }
         }
     }
 
+    // ── Sono ─────────────────────────────────────────────────────────────────
+
     private suspend fun readSleep(start: LocalDateTime, end: LocalDateTime): List<SleepItem> {
         val filter = LocalTimeFilter.of(start, end)
-        return safeReadList("sono") {
+        return safeRead("sono") {
             store.read(DataTypes.SLEEP) { setLocalTimeFilter(filter) }
                 .dataList.mapNotNull { point ->
-                    val sessions = point.getValue(DataTypes.SLEEP.SESSIONS) ?: return@mapNotNull null
-                    val score = point.getValue(DataTypes.SLEEP.SLEEP_SCORE)
+                    @Suppress("UNCHECKED_CAST")
+                    val sessions = point.getValue(DataType.SleepType.SESSIONS)
+                        as? List<com.samsung.android.sdk.health.data.data.entries.SleepSession>
+                        ?: return@mapNotNull null
+                    val score = point.getValue(DataType.SleepType.SLEEP_SCORE) as? Int
                     val session = sessions.firstOrNull() ?: return@mapNotNull null
 
-                    fun stageMinutes(type: DataType.SleepType.StageType) =
+                    fun stageMin(type: DataType.SleepType.StageType): Int =
                         (session.stages ?: emptyList())
                             .filter { it.stage == type }
                             .sumOf { Duration.between(it.startTime, it.endTime).toMinutes() }.toInt()
 
                     SleepItem(
-                        date = dateFormat.format(LocalDateTime.ofInstant(session.startTime, zone)),
+                        date = session.startTime?.let {
+                            dateFormat.format(LocalDateTime.ofInstant(it, zone))
+                        } ?: return@mapNotNull null,
                         total_minutes = session.duration?.toMinutes()?.toInt(),
-                        deep_minutes = stageMinutes(DataType.SleepType.StageType.DEEP).takeIf { it > 0 },
-                        rem_minutes = stageMinutes(DataType.SleepType.StageType.REM).takeIf { it > 0 },
-                        light_minutes = stageMinutes(DataType.SleepType.StageType.LIGHT).takeIf { it > 0 },
-                        awake_minutes = stageMinutes(DataType.SleepType.StageType.AWAKE).takeIf { it > 0 },
+                        deep_minutes = stageMin(DataType.SleepType.StageType.DEEP).takeIf { it > 0 },
+                        rem_minutes = stageMin(DataType.SleepType.StageType.REM).takeIf { it > 0 },
+                        light_minutes = stageMin(DataType.SleepType.StageType.LIGHT).takeIf { it > 0 },
+                        awake_minutes = stageMin(DataType.SleepType.StageType.AWAKE).takeIf { it > 0 },
                         sleep_score = score
                     )
                 }
         }
     }
 
+    // ── Métricas de saúde ─────────────────────────────────────────────────────
+
     private suspend fun readHealthMetrics(start: LocalDateTime, end: LocalDateTime): List<HealthMetricItem> {
         val filter = LocalTimeFilter.of(start, end)
         val items = mutableListOf<HealthMetricItem>()
 
-        safeRead("frequência cardíaca") {
+        safeAgg("FC") {
             store.read(DataTypes.HEART_RATE) { setLocalTimeFilter(filter) }
                 .dataList.forEach { point ->
+                    val t = point.reflectInstant("getStartTime") ?: return@forEach
+                    @Suppress("UNCHECKED_CAST")
+                    val hr = point.getValue(DataType.HeartRateType.HEART_RATE) as? Float
                     items.add(HealthMetricItem(
-                        measured_at = point.startTime.toLocalIso(),
-                        heart_rate = point.getValue(DataTypes.HEART_RATE.HEART_RATE)?.toInt(),
-                        spo2 = null, stress_level = null,
-                        systolic_bp = null, diastolic_bp = null
+                        measured_at = isoFormat.format(LocalDateTime.ofInstant(t, zone)),
+                        heart_rate = hr?.toInt(), spo2 = null,
+                        stress_level = null, systolic_bp = null, diastolic_bp = null
                     ))
                 }
         }
 
-        safeRead("SpO2") {
+        safeAgg("SpO2") {
             store.read(DataTypes.BLOOD_OXYGEN) { setLocalTimeFilter(filter) }
                 .dataList.forEach { point ->
+                    val t = point.reflectInstant("getStartTime") ?: return@forEach
+                    @Suppress("UNCHECKED_CAST")
+                    val spo2 = point.getValue(DataType.BloodOxygenType.OXYGEN_SATURATION) as? Float
                     items.add(HealthMetricItem(
-                        measured_at = point.startTime.toLocalIso(),
-                        heart_rate = null,
-                        spo2 = point.getValue(DataTypes.BLOOD_OXYGEN.OXYGEN_SATURATION)?.toDouble(),
-                        stress_level = null,
-                        systolic_bp = null, diastolic_bp = null
+                        measured_at = isoFormat.format(LocalDateTime.ofInstant(t, zone)),
+                        heart_rate = null, spo2 = spo2?.toDouble(),
+                        stress_level = null, systolic_bp = null, diastolic_bp = null
                     ))
                 }
         }
@@ -162,50 +197,61 @@ class SamsungHealthReader(private val store: HealthDataStore) {
         return items
     }
 
+    // ── Composição corporal ───────────────────────────────────────────────────
+
     private suspend fun readBodyComposition(start: LocalDateTime, end: LocalDateTime): List<BodyCompositionItem> {
         val filter = LocalTimeFilter.of(start, end)
-        return safeReadList("composição corporal") {
+        return safeRead("composição") {
             store.read(DataTypes.BODY_COMPOSITION) { setLocalTimeFilter(filter) }
                 .dataList.map { point ->
+                    val t = point.reflectInstant("getStartTime")
+                    @Suppress("UNCHECKED_CAST")
                     BodyCompositionItem(
-                        measured_at = point.startTime.toLocalIso(),
-                        weight_kg = point.getValue(DataTypes.BODY_COMPOSITION.WEIGHT)?.toDouble(),
-                        bmi = point.getValue(DataTypes.BODY_COMPOSITION.BODY_MASS_INDEX)?.toDouble(),
-                        body_fat_pct = point.getValue(DataTypes.BODY_COMPOSITION.BODY_FAT)?.toDouble(),
-                        muscle_mass_kg = point.getValue(DataTypes.BODY_COMPOSITION.SKELETAL_MUSCLE_MASS)?.toDouble()
+                        measured_at = t?.let { isoFormat.format(LocalDateTime.ofInstant(it, zone)) }
+                            ?: isoFormat.format(LocalDateTime.now(zone)),
+                        weight_kg = (point.getValue(DataType.BodyCompositionType.WEIGHT) as? Float)?.toDouble(),
+                        bmi = (point.getValue(DataType.BodyCompositionType.BODY_MASS_INDEX) as? Float)?.toDouble(),
+                        body_fat_pct = (point.getValue(DataType.BodyCompositionType.BODY_FAT) as? Float)?.toDouble(),
+                        muscle_mass_kg = (point.getValue(DataType.BodyCompositionType.SKELETAL_MUSCLE_MASS) as? Float)?.toDouble()
                     )
                 }
         }
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────────
+    // ── Utilitários ───────────────────────────────────────────────────────────
 
-    private fun Instant.toLocalIso() = isoFormat.format(LocalDateTime.ofInstant(this, zone))
+    private fun Instant.toIso() = isoFormat.format(LocalDateTime.ofInstant(this, zone))
 
-    private fun mapExerciseType(type: DataType.ExerciseType.PredefinedExerciseType?): String = when (type) {
-        DataType.ExerciseType.PredefinedExerciseType.WALKING -> "caminhada"
-        DataType.ExerciseType.PredefinedExerciseType.RUNNING,
-        DataType.ExerciseType.PredefinedExerciseType.TRACK_RUNNING -> "corrida"
-        DataType.ExerciseType.PredefinedExerciseType.BIKING,
-        DataType.ExerciseType.PredefinedExerciseType.MOUNTAIN_BIKING -> "ciclismo"
-        DataType.ExerciseType.PredefinedExerciseType.POOL_SWIMMING -> "natação"
-        DataType.ExerciseType.PredefinedExerciseType.YOGA -> "yoga"
-        DataType.ExerciseType.PredefinedExerciseType.PILATES -> "pilates"
-        DataType.ExerciseType.PredefinedExerciseType.HIKING -> "trilha"
-        DataType.ExerciseType.PredefinedExerciseType.STAIR_CLIMBING -> "escada"
-        else -> type?.name?.lowercase()?.replace('_', ' ') ?: "outro"
-    }
+    private fun Any.reflectInstant(method: String): Instant? = try {
+        javaClass.getMethod(method).invoke(this) as? Instant
+    } catch (_: Exception) { null }
 
-    private suspend fun safeRead(label: String, block: suspend () -> Unit) {
-        try { block() } catch (e: Exception) { Log.w(TAG, "Erro lendo $label: ${e.message}") }
-    }
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> Any.reflectValue(method: String): T? = try {
+        javaClass.getMethod(method).invoke(this) as? T
+    } catch (_: Exception) { null }
 
-    private suspend fun <T> safeReadList(label: String, block: suspend () -> List<T>): List<T> {
-        return try { block() } catch (e: Exception) {
-            Log.w(TAG, "Erro lendo $label: ${e.message}")
-            emptyList()
+    private fun mapExerciseType(type: DataType.ExerciseType.PredefinedExerciseType?): String =
+        when (type) {
+            DataType.ExerciseType.PredefinedExerciseType.WALKING -> "caminhada"
+            DataType.ExerciseType.PredefinedExerciseType.RUNNING,
+            DataType.ExerciseType.PredefinedExerciseType.TRACK_RUNNING -> "corrida"
+            DataType.ExerciseType.PredefinedExerciseType.BIKING,
+            DataType.ExerciseType.PredefinedExerciseType.MOUNTAIN_BIKING -> "ciclismo"
+            DataType.ExerciseType.PredefinedExerciseType.POOL_SWIMMING -> "natação"
+            DataType.ExerciseType.PredefinedExerciseType.YOGA -> "yoga"
+            DataType.ExerciseType.PredefinedExerciseType.PILATES -> "pilates"
+            DataType.ExerciseType.PredefinedExerciseType.HIKING -> "trilha"
+            DataType.ExerciseType.PredefinedExerciseType.STAIR_CLIMBING -> "escada"
+            else -> type?.name?.lowercase()?.replace('_', ' ') ?: "outro"
         }
+
+    private suspend fun safeAgg(label: String, block: suspend () -> Unit) {
+        try { block() } catch (e: Exception) { Log.w(TAG, "Erro $label: ${e.message}") }
     }
+
+    private suspend fun <T> safeRead(label: String, block: suspend () -> List<T>): List<T> =
+        try { block() } catch (e: Exception) { Log.w(TAG, "Erro $label: ${e.message}"); emptyList() }
 
     companion object {
         private const val TAG = "SamsungHealthReader"

@@ -18,7 +18,7 @@ class SamsungHealthManager private constructor(context: Context) {
     private val _connectionState = MutableStateFlow(ConnectionState.PERMISSIONS_NEEDED)
     val connectionState: StateFlow<ConnectionState> = _connectionState
 
-    private val store: HealthDataStore? by lazy {
+    private val _store: HealthDataStore? by lazy {
         try {
             HealthDataService.getStore(context.applicationContext)
         } catch (e: Exception) {
@@ -30,10 +30,10 @@ class SamsungHealthManager private constructor(context: Context) {
 
     val isAvailable: Boolean get() = _connectionState.value != ConnectionState.UNAVAILABLE
 
-    fun getStore(): HealthDataStore? = store
+    fun getStore(): HealthDataStore? = _store
 
     suspend fun checkPermissions(): Boolean {
-        val s = store ?: return false
+        val s = _store ?: return false
         return try {
             val needed = requiredPermissions()
             val granted = s.getGrantedPermissions(needed)
@@ -47,7 +47,7 @@ class SamsungHealthManager private constructor(context: Context) {
     }
 
     suspend fun requestPermissions(activity: Activity): Boolean {
-        val s = store ?: return false
+        val s = _store ?: return false
         return try {
             val needed = requiredPermissions()
             val granted = s.requestPermissions(needed, activity)
