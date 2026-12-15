@@ -34,7 +34,7 @@ class SyncManager(private val context: Context) {
         if (!healthManager.hasAllPermissions()) return SyncResult.PermissionsNotGranted
 
         return try {
-            val lastSyncMs = prefs.getLong(KEY_LAST_SYNC, System.currentTimeMillis() - THIRTY_DAYS_MS)
+            val lastSyncMs = prefs.getLong(KEY_LAST_SYNC, System.currentTimeMillis() - SEVEN_DAYS_MS)
             val reader = HealthConnectReader(healthManager.client())
             val payload = reader.readAll(sinceMs = lastSyncMs)
 
@@ -58,6 +58,6 @@ class SyncManager(private val context: Context) {
     companion object {
         private const val TAG = "SyncManager"
         private const val KEY_LAST_SYNC = "last_sync_ms"
-        private const val THIRTY_DAYS_MS = 30L * 24 * 60 * 60 * 1000
+        private const val SEVEN_DAYS_MS = 7L * 24 * 60 * 60 * 1000
     }
 }

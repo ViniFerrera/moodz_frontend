@@ -119,14 +119,20 @@ class HealthConnectReader(private val client: HealthConnectClient) {
         val items = mutableListOf<HealthMetricItem>()
 
         readSafe("FC") {
+            // Downsample: 1 leitura a cada 15 min para não enviar milhares de pontos
+            val seenBuckets = mutableSetOf<Long>()
+            val bucketMs = 15 * 60 * 1000L
             client.readRecords(ReadRecordsRequest(HeartRateRecord::class, range)).records.forEach { r ->
                 r.samples.forEach { s ->
-                    items.add(HealthMetricItem(
-                        measured_at = isoFormat.format(LocalDateTime.ofInstant(s.time, zone)),
-                        heart_rate = s.beatsPerMinute.toInt(),
-                        spo2 = null, stress_level = null,
-                        systolic_bp = null, diastolic_bp = null
-                    ))
+                    val bucket = s.time.toEpochMilli() / bucketMs
+                    if (seenBuckets.add(bucket)) {
+                        items.add(HealthMetricItem(
+                            measured_at = isoFormat.format(LocalDateTime.ofInstant(s.time, zone)),
+                            heart_rate = s.beatsPerMinute.toInt(),
+                            spo2 = null, stress_level = null,
+                            systolic_bp = null, diastolic_bp = null
+                        ))
+                    }
                 }
             }
         }
