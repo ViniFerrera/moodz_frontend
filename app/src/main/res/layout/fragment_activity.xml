@@ -4,78 +4,86 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/gray_50">
+    android:background="@color/bg_app"
+    android:clipToPadding="false"
+    android:paddingBottom="96dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingHorizontal="16dp"
+        android:paddingTop="28dp">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Atividade"
-            android:textSize="24sp"
-            android:textStyle="bold"
-            android:textColor="@color/text_primary"
+            style="@style/TextTitle"
+            android:layout_marginStart="4dp"
             android:layout_marginBottom="16dp" />
 
         <!-- Gráfico de passos -->
-        <com.google.android.material.card.MaterialCardView
+        <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            app:cardElevation="2dp"
-            app:cardCornerRadius="12dp">
+            app:cardCornerRadius="22dp"
+            app:cardElevation="3dp"
+            app:cardBackgroundColor="@color/card_background">
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="Passos — últimos 7 dias" android:textSize="13sp" android:textColor="@color/text_secondary"
-                    android:layout_marginBottom="8dp" />
+                android:padding="18dp">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Passos — últimos 7 dias"
+                    style="@style/TextSectionHeader"
+                    android:layout_marginBottom="10dp" />
                 <com.github.mikephil.charting.charts.BarChart
                     android:id="@+id/chartSteps"
                     android:layout_width="match_parent"
-                    android:layout_height="180dp" />
+                    android:layout_height="190dp" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </androidx.cardview.widget.CardView>
 
-        <!-- Médias da semana -->
+        <!-- Médias -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:weightSum="2"
-            android:layout_marginBottom="12dp">
+            android:layout_marginTop="14dp">
 
-            <com.google.android.material.card.MaterialCardView
+            <androidx.cardview.widget.CardView
                 android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:layout_marginEnd="6dp"
-                app:cardElevation="2dp" app:cardCornerRadius="12dp">
+                android:layout_weight="1" android:layout_marginEnd="7dp"
+                app:cardCornerRadius="20dp" app:cardElevation="3dp"
+                app:cardBackgroundColor="@color/card_background">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:orientation="vertical" android:padding="16dp">
                     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="Média passos" android:textSize="11sp" android:textColor="@color/text_secondary" />
+                        android:text="Média de passos" style="@style/TextCaption" />
                     <TextView android:id="@+id/tvAvgSteps" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="--" android:textSize="22sp" android:textStyle="bold" android:textColor="@color/magenta_500" />
+                        android:text="--" style="@style/TextMetricValue"
+                        android:textColor="@color/green_primary" android:layout_marginTop="4dp" />
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
+            </androidx.cardview.widget.CardView>
 
-            <com.google.android.material.card.MaterialCardView
+            <androidx.cardview.widget.CardView
                 android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:layout_marginStart="6dp"
-                app:cardElevation="2dp" app:cardCornerRadius="12dp">
+                android:layout_weight="1" android:layout_marginStart="7dp"
+                app:cardCornerRadius="20dp" app:cardElevation="3dp"
+                app:cardBackgroundColor="@color/card_background">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:orientation="vertical" android:padding="16dp">
                     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="Média calorias" android:textSize="11sp" android:textColor="@color/text_secondary" />
+                        android:text="Média de calorias" style="@style/TextCaption" />
                     <TextView android:id="@+id/tvAvgCalories" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="--" android:textSize="22sp" android:textStyle="bold" android:textColor="@color/text_primary" />
+                        android:text="--" style="@style/TextMetricValue" android:layout_marginTop="4dp" />
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
+            </androidx.cardview.widget.CardView>
         </LinearLayout>
 
         <LinearLayout
@@ -83,58 +91,61 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:weightSum="2"
-            android:layout_marginBottom="20dp">
+            android:layout_marginTop="14dp">
 
-            <com.google.android.material.card.MaterialCardView
+            <androidx.cardview.widget.CardView
                 android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:layout_marginEnd="6dp"
-                app:cardElevation="2dp" app:cardCornerRadius="12dp">
+                android:layout_weight="1" android:layout_marginEnd="7dp"
+                app:cardCornerRadius="20dp" app:cardElevation="3dp"
+                app:cardBackgroundColor="@color/card_background">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:orientation="vertical" android:padding="16dp">
                     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="Distância média" android:textSize="11sp" android:textColor="@color/text_secondary" />
+                        android:text="Distância média" style="@style/TextCaption" />
                     <TextView android:id="@+id/tvAvgDistance" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="--" android:textSize="22sp" android:textStyle="bold" android:textColor="@color/text_primary" />
+                        android:text="--" style="@style/TextMetricValue" android:layout_marginTop="4dp" />
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
+            </androidx.cardview.widget.CardView>
 
-            <com.google.android.material.card.MaterialCardView
+            <androidx.cardview.widget.CardView
                 android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:layout_marginStart="6dp"
-                app:cardElevation="2dp" app:cardCornerRadius="12dp">
+                android:layout_weight="1" android:layout_marginStart="7dp"
+                app:cardCornerRadius="20dp" app:cardElevation="3dp"
+                app:cardBackgroundColor="@color/card_background">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:orientation="vertical" android:padding="16dp">
                     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="Treinos (7d)" android:textSize="11sp" android:textColor="@color/text_secondary" />
+                        android:text="Treinos (7d)" style="@style/TextCaption" />
                     <TextView android:id="@+id/tvExerciseSessions" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="--" android:textSize="22sp" android:textStyle="bold" android:textColor="@color/text_primary" />
+                        android:text="--" style="@style/TextMetricValue" android:layout_marginTop="4dp" />
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
+            </androidx.cardview.widget.CardView>
         </LinearLayout>
 
-        <!-- Histórico de exercícios -->
         <TextView
             android:id="@+id/tvExercisesHeader"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Treinos recentes"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            android:textColor="@color/text_primary"
-            android:layout_marginBottom="8dp"
+            style="@style/TextSectionHeader"
+            android:layout_marginStart="4dp"
+            android:layout_marginTop="22dp"
+            android:layout_marginBottom="10dp"
             android:visibility="gone" />
 
-        <com.google.android.material.card.MaterialCardView
+        <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:cardElevation="2dp"
-            app:cardCornerRadius="12dp">
+            app:cardCornerRadius="20dp"
+            app:cardElevation="3dp"
+            app:cardBackgroundColor="@color/card_background">
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rvExercises"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:nestedScrollingEnabled="false" />
-        </com.google.android.material.card.MaterialCardView>
+                android:nestedScrollingEnabled="false"
+                android:paddingVertical="4dp" />
+        </androidx.cardview.widget.CardView>
 
     </LinearLayout>
 </ScrollView>

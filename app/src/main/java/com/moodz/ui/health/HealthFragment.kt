@@ -42,6 +42,8 @@ class HealthFragment : Fragment() {
             xAxis.setDrawGridLines(false)
             axisLeft.setDrawGridLines(false)
             axisRight.isEnabled = false
+            setNoDataText("Sem dados ainda — sincronize para ver")
+            setNoDataTextColor(Color.parseColor("#6B766F"))
             animateX(600)
         }
     }
@@ -69,8 +71,8 @@ class HealthFragment : Fragment() {
 
                 if (entries.isNotEmpty()) {
                     val dataSet = LineDataSet(entries, "FC").apply {
-                        color = Color.parseColor("#E91E9E")
-                        setCircleColor(Color.parseColor("#E91E9E"))
+                        color = Color.parseColor("#FF5A7A")
+                        setCircleColor(Color.parseColor("#FF5A7A"))
                         circleRadius = 3f
                         lineWidth = 2f
                         valueTextColor = Color.TRANSPARENT

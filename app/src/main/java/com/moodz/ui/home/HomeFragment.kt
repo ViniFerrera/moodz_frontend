@@ -90,7 +90,12 @@ class HomeFragment : Fragment() {
     }
 
     private fun updateUI(summary: TodaySummary) {
+        val steps = summary.steps ?: 0
         binding.tvSteps.text = summary.steps?.let { "%,d".format(it) } ?: "--"
+        binding.ringSteps.setProgress(steps / 10000f)
+
+        binding.tvDistance.text = summary.distance_meters
+            ?.let { "%.1f km percorridos".format(it / 1000) } ?: "-- km percorridos"
         binding.tvCalories.text = summary.calories_burned?.let { "%.0f kcal".format(it) } ?: "-- kcal"
         binding.tvSleep.text = summary.sleep_total_minutes?.let {
             "${it / 60}h ${it % 60}m"

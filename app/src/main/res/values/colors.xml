@@ -1,15 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="magenta_400">#FF4DB8</color>
-    <color name="magenta_500">#E91E9E</color>
-    <color name="magenta_dark">#B5006E</color>
+    <!-- Paleta verde Moodz (inspirada no Samsung Health) -->
+    <color name="green_primary">#00A86B</color>
+    <color name="green_600">#008F5B</color>
+    <color name="green_700">#007049</color>
+    <color name="green_400">#2ECC8F</color>
+    <color name="green_300">#5FDBA7</color>
+    <color name="green_soft">#E6F7EF</color>
+    <color name="green_tint">#F1FBF6</color>
+
+    <!-- Acentos por pilar -->
+    <color name="accent_activity">#00A86B</color>
+    <color name="accent_heart">#FF5A7A</color>
+    <color name="accent_sleep">#6C7BF0</color>
+    <color name="accent_calories">#FF9F43</color>
+
+    <!-- Neutros -->
     <color name="white">#FFFFFF</color>
-    <color name="gray_50">#FAFAFA</color>
-    <color name="gray_100">#F5F5F5</color>
-    <color name="gray_200">#EEEEEE</color>
-    <color name="gray_600">#757575</color>
-    <color name="text_primary">#1C1C1E</color>
-    <color name="text_secondary">#6B6B6B</color>
+    <color name="bg_app">#F4F7F5</color>
     <color name="card_background">#FFFFFF</color>
-    <color name="purple_accent">#7C4DFF</color>
+    <color name="gray_100">#F2F4F3</color>
+    <color name="gray_200">#E6EAE8</color>
+    <color name="gray_400">#B4BDB8</color>
+    <color name="gray_600">#6B766F</color>
+    <color name="text_primary">#13241C</color>
+    <color name="text_secondary">#6B766F</color>
+    <color name="track_background">#E6EAE8</color>
+
+    <!-- Compat com nomes antigos (evita quebrar referências remanescentes) -->
+    <color name="magenta_400">#2ECC8F</color>
+    <color name="magenta_500">#00A86B</color>
+    <color name="magenta_dark">#007049</color>
+    <color name="purple_accent">#6C7BF0</color>
+    <color name="gray_50">#F4F7F5</color>
 </resources>

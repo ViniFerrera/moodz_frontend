@@ -4,103 +4,123 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/gray_50">
+    android:background="@color/bg_app"
+    android:clipToPadding="false"
+    android:paddingBottom="96dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingHorizontal="16dp"
+        android:paddingTop="28dp">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Saúde"
-            android:textSize="24sp"
-            android:textStyle="bold"
-            android:textColor="@color/text_primary"
+            style="@style/TextTitle"
+            android:layout_marginStart="4dp"
             android:layout_marginBottom="16dp" />
 
         <!-- Gráfico FC -->
-        <com.google.android.material.card.MaterialCardView
+        <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            app:cardElevation="2dp"
-            app:cardCornerRadius="12dp">
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:orientation="vertical" android:padding="16dp">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="Frequência cardíaca — 30 dias" android:textSize="13sp" android:textColor="@color/text_secondary"
-                    android:layout_marginBottom="8dp" />
+            app:cardCornerRadius="22dp"
+            app:cardElevation="3dp"
+            app:cardBackgroundColor="@color/card_background">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="18dp">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Frequência cardíaca — 30 dias"
+                    style="@style/TextSectionHeader"
+                    android:layout_marginBottom="10dp" />
                 <com.github.mikephil.charting.charts.LineChart
                     android:id="@+id/chartHeartRate"
                     android:layout_width="match_parent"
-                    android:layout_height="180dp" />
+                    android:layout_height="190dp" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </androidx.cardview.widget.CardView>
 
-        <!-- Cards de métricas -->
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:weightSum="2" android:layout_marginBottom="12dp">
+        <LinearLayout
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:weightSum="2" android:layout_marginTop="14dp">
 
-            <com.google.android.material.card.MaterialCardView
+            <androidx.cardview.widget.CardView
                 android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:layout_marginEnd="6dp"
-                app:cardElevation="2dp" app:cardCornerRadius="12dp">
+                android:layout_weight="1" android:layout_marginEnd="7dp"
+                app:cardCornerRadius="20dp" app:cardElevation="3dp"
+                app:cardBackgroundColor="@color/card_background">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:orientation="vertical" android:padding="16dp">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="Freq. Cardíaca" android:textSize="11sp" android:textColor="@color/text_secondary" />
+                    <ImageView android:layout_width="38dp" android:layout_height="38dp"
+                        android:background="@drawable/bg_icon_heart" android:padding="8dp"
+                        android:src="@drawable/ic_heart" />
                     <TextView android:id="@+id/tvHeartRate" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="-- bpm" android:textSize="22sp" android:textStyle="bold" android:textColor="@color/magenta_500" />
+                        android:text="-- bpm" style="@style/TextMetricValue"
+                        android:textColor="@color/accent_heart" android:layout_marginTop="10dp" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Freq. cardíaca" style="@style/TextCaption" />
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
+            </androidx.cardview.widget.CardView>
 
-            <com.google.android.material.card.MaterialCardView
+            <androidx.cardview.widget.CardView
                 android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:layout_marginStart="6dp"
-                app:cardElevation="2dp" app:cardCornerRadius="12dp">
+                android:layout_weight="1" android:layout_marginStart="7dp"
+                app:cardCornerRadius="20dp" app:cardElevation="3dp"
+                app:cardBackgroundColor="@color/card_background">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:orientation="vertical" android:padding="16dp">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="SpO₂" android:textSize="11sp" android:textColor="@color/text_secondary" />
+                    <ImageView android:layout_width="38dp" android:layout_height="38dp"
+                        android:background="@drawable/bg_icon_activity" android:padding="8dp"
+                        android:src="@drawable/ic_heart" app:tint="@color/green_primary" />
                     <TextView android:id="@+id/tvSpo2" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="--%"  android:textSize="22sp" android:textStyle="bold" android:textColor="@color/text_primary" />
+                        android:text="--%" style="@style/TextMetricValue" android:layout_marginTop="10dp" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="SpO₂" style="@style/TextCaption" />
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
+            </androidx.cardview.widget.CardView>
         </LinearLayout>
 
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:weightSum="2">
+        <LinearLayout
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:weightSum="2" android:layout_marginTop="14dp">
 
-            <com.google.android.material.card.MaterialCardView
+            <androidx.cardview.widget.CardView
                 android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:layout_marginEnd="6dp"
-                app:cardElevation="2dp" app:cardCornerRadius="12dp">
+                android:layout_weight="1" android:layout_marginEnd="7dp"
+                app:cardCornerRadius="20dp" app:cardElevation="3dp"
+                app:cardBackgroundColor="@color/card_background">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:orientation="vertical" android:padding="16dp">
                     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="Estresse" android:textSize="11sp" android:textColor="@color/text_secondary" />
+                        android:text="Estresse" style="@style/TextCaption" />
                     <TextView android:id="@+id/tvStress" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="--" android:textSize="22sp" android:textStyle="bold" android:textColor="@color/text_primary" />
+                        android:text="--" style="@style/TextMetricValue" android:layout_marginTop="4dp" />
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
+            </androidx.cardview.widget.CardView>
 
-            <com.google.android.material.card.MaterialCardView
+            <androidx.cardview.widget.CardView
                 android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:layout_marginStart="6dp"
-                app:cardElevation="2dp" app:cardCornerRadius="12dp">
+                android:layout_weight="1" android:layout_marginStart="7dp"
+                app:cardCornerRadius="20dp" app:cardElevation="3dp"
+                app:cardBackgroundColor="@color/card_background">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:orientation="vertical" android:padding="16dp">
                     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="Peso" android:textSize="11sp" android:textColor="@color/text_secondary" />
+                        android:text="Peso" style="@style/TextCaption" />
                     <TextView android:id="@+id/tvWeight" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="-- kg" android:textSize="22sp" android:textStyle="bold" android:textColor="@color/text_primary" />
+                        android:text="-- kg" style="@style/TextMetricValue" android:layout_marginTop="4dp" />
                     <TextView android:id="@+id/tvWeightTrend" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="" android:textSize="11sp" android:textColor="@color/text_secondary" />
+                        android:text="" style="@style/TextCaption" android:textColor="@color/green_primary" />
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
+            </androidx.cardview.widget.CardView>
         </LinearLayout>
 
     </LinearLayout>

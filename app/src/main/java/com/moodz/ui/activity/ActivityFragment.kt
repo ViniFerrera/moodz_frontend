@@ -47,6 +47,8 @@ class ActivityFragment : Fragment() {
             xAxis.setDrawGridLines(false)
             axisLeft.setDrawGridLines(false)
             axisRight.isEnabled = false
+            setNoDataText("Sem dados ainda — sincronize para ver")
+            setNoDataTextColor(Color.parseColor("#6B766F"))
             animateY(600)
         }
     }
@@ -77,7 +79,7 @@ class ActivityFragment : Fragment() {
 
                 if (entries.isNotEmpty()) {
                     val dataSet = BarDataSet(entries, "Passos").apply {
-                        color = Color.parseColor("#E91E9E")
+                        color = Color.parseColor("#00A86B")
                         valueTextColor = Color.TRANSPARENT
                     }
                     binding.chartSteps.data = BarData(dataSet)

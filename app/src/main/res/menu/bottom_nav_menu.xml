@@ -2,22 +2,22 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item
         android:id="@+id/homeFragment"
-        android:icon="@android:drawable/ic_menu_today"
+        android:icon="@drawable/ic_nav_home"
         android:title="@string/label_home" />
     <item
         android:id="@+id/activityFragment"
-        android:icon="@android:drawable/ic_menu_directions"
+        android:icon="@drawable/ic_nav_activity"
         android:title="@string/label_activity" />
     <item
         android:id="@+id/healthFragment"
-        android:icon="@android:drawable/ic_menu_my_calendar"
+        android:icon="@drawable/ic_nav_health"
         android:title="@string/label_health" />
     <item
         android:id="@+id/sleepFragment"
-        android:icon="@android:drawable/ic_menu_recent_history"
+        android:icon="@drawable/ic_nav_sleep"
         android:title="@string/label_sleep" />
     <item
         android:id="@+id/profileFragment"
-        android:icon="@android:drawable/ic_menu_myplaces"
+        android:icon="@drawable/ic_nav_profile"
         android:title="@string/label_profile" />
 </menu>

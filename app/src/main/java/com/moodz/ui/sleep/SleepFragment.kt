@@ -42,6 +42,8 @@ class SleepFragment : Fragment() {
             xAxis.setDrawGridLines(false)
             axisLeft.setDrawGridLines(false)
             axisRight.isEnabled = false
+            setNoDataText("Sem dados ainda — sincronize para ver")
+            setNoDataTextColor(Color.parseColor("#6B766F"))
             animateY(600)
         }
     }
@@ -65,7 +67,7 @@ class SleepFragment : Fragment() {
 
                 if (entries.isNotEmpty()) {
                     val dataSet = BarDataSet(entries, "Horas").apply {
-                        color = Color.parseColor("#7C4DFF")
+                        color = Color.parseColor("#6C7BF0")
                         valueTextColor = Color.TRANSPARENT
                     }
                     binding.chartSleep.data = BarData(dataSet)
