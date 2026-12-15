@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -38,7 +39,6 @@ class ProfileFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        // Verifica permissões ao voltar para a tela (ex: após retorno do diálogo Samsung Health)
         viewLifecycleOwner.lifecycleScope.launch {
             SamsungHealthManager.getInstance(requireContext()).checkPermissions()
         }
@@ -49,43 +49,66 @@ class ProfileFragment : Fragment() {
 
         viewLifecycleOwner.lifecycleScope.launch {
             healthManager.connectionState.collectLatest { state ->
-                updateSamsungStatus(state)
+                updateSamsungStatus(state, healthManager)
             }
         }
 
         binding.btnConnectSamsung.setOnClickListener {
-            when (healthManager.connectionState.value) {
+            val state = healthManager.connectionState.value
+
+            if (!healthManager.isSamsungHealthInstalled()) {
+                MaterialAlertDialogBuilder(requireContext())
+                    .setTitle("Samsung Health não encontrado")
+                    .setMessage("O app Samsung Health não está instalado neste dispositivo. Instale pela Galaxy Store e tente novamente.")
+                    .setPositiveButton("OK", null)
+                    .show()
+                return@setOnClickListener
+            }
+
+            when (state) {
                 ConnectionState.READY -> {
-                    // Já tem permissões — nada a fazer
-                    Snackbar.make(binding.root, "Samsung Health já está conectado", Snackbar.LENGTH_SHORT).show()
+                    Snackbar.make(binding.root, "Samsung Health já está conectado ✓", Snackbar.LENGTH_SHORT).show()
                 }
                 ConnectionState.UNAVAILABLE -> {
-                    Snackbar.make(
-                        binding.root,
-                        "Samsung Health não está instalado neste dispositivo",
-                        Snackbar.LENGTH_LONG
-                    ).show()
+                    val error = healthManager.lastError ?: "Desconhecido"
+                    MaterialAlertDialogBuilder(requireContext())
+                        .setTitle("Erro ao conectar")
+                        .setMessage("O Samsung Health Data SDK retornou um erro.\n\nDetalhes: $error\n\nO app pode precisar ser registrado no Samsung Developer Portal.")
+                        .setPositiveButton("OK", null)
+                        .show()
                 }
                 ConnectionState.PERMISSIONS_NEEDED -> {
                     viewLifecycleOwner.lifecycleScope.launch {
+                        binding.btnConnectSamsung.isEnabled = false
+                        binding.btnConnectSamsung.text = "Aguarde..."
+
                         val granted = healthManager.requestPermissions(requireActivity())
-                        val msg = if (granted) "Samsung Health conectado!" else "Permissões não concedidas"
-                        Snackbar.make(binding.root, msg, Snackbar.LENGTH_SHORT).show()
+
+                        if (granted) {
+                            Snackbar.make(binding.root, "Samsung Health conectado!", Snackbar.LENGTH_SHORT).show()
+                        } else {
+                            val error = healthManager.lastError ?: "Permissão negada pelo usuário"
+                            MaterialAlertDialogBuilder(requireContext())
+                                .setTitle("Permissões não concedidas")
+                                .setMessage("Não foi possível conectar ao Samsung Health.\n\nMotivo: $error\n\nSe o app não abre a tela de permissão, pode ser necessário registrar o app no Samsung Developer Portal (developer.samsung.com/health).")
+                                .setPositiveButton("OK", null)
+                                .show()
+                        }
                     }
                 }
             }
         }
     }
 
-    private fun updateSamsungStatus(state: ConnectionState) {
+    private fun updateSamsungStatus(state: ConnectionState, healthManager: SamsungHealthManager) {
         val (statusText, btnText) = when (state) {
             ConnectionState.READY -> "Conectado ✓" to "Reconectar"
             ConnectionState.PERMISSIONS_NEEDED -> "Permissão necessária" to "Conectar"
-            ConnectionState.UNAVAILABLE -> "Não disponível" to "—"
+            ConnectionState.UNAVAILABLE -> "Indisponível" to "Ver erro"
         }
         binding.tvSamsungStatus.text = "Samsung Health: $statusText"
         binding.btnConnectSamsung.text = btnText
-        binding.btnConnectSamsung.isEnabled = state != ConnectionState.UNAVAILABLE
+        binding.btnConnectSamsung.isEnabled = true
         binding.tvLastSync.text = "Último sync: ${SyncManager(requireContext()).getLastSyncFormatted()}"
     }
 
