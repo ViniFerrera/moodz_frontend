@@ -110,3 +110,14 @@ data class SyncRequest(
 )
 
 data class SyncResponse(val synced: Map<String, Int>, val message: String)
+
+data class ExerciseSessionResponse(
+    val id: Int,
+    val started_at: String?,
+    val ended_at: String?,
+    val type: String?,
+    val duration_minutes: Int?,
+    val calories: Double?,
+    val avg_heart_rate: Int?,
+    val max_heart_rate: Int?
+)

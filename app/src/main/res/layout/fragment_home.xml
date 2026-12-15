@@ -19,6 +19,15 @@
             android:textSize="24sp"
             android:textStyle="bold"
             android:textColor="@color/text_primary"
+            android:layout_marginBottom="4dp" />
+
+        <TextView
+            android:id="@+id/tvSamsungStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Samsung Health: verificando..."
+            android:textSize="12sp"
+            android:textColor="@color/text_secondary"
             android:layout_marginBottom="16dp" />
 
         <!-- Passos e Calorias -->
@@ -119,31 +128,47 @@
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
+            android:layout_marginBottom="20dp"
             app:cardElevation="2dp"
             app:cardCornerRadius="12dp">
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:padding="16dp"
-                android:gravity="center_vertical">
-                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="Peso" android:textSize="12sp" android:textColor="@color/text_secondary" />
-                    <TextView android:id="@+id/tvWeight" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="-- kg" android:textSize="22sp" android:textStyle="bold" android:textColor="@color/text_primary" />
-                </LinearLayout>
+                android:orientation="vertical"
+                android:padding="16dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Peso" android:textSize="12sp" android:textColor="@color/text_secondary" />
+                <TextView android:id="@+id/tvWeight" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="-- kg" android:textSize="22sp" android:textStyle="bold" android:textColor="@color/text_primary" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Botão Sync -->
+        <!-- Botão Sync + status -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSync"
             android:layout_width="match_parent"
             android:layout_height="52dp"
             android:text="@string/btn_sync"
             android:textSize="15sp" />
+
+        <ProgressBar
+            android:id="@+id/syncProgress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:indeterminate="true"
+            android:visibility="gone"
+            android:layout_marginTop="8dp" />
+
+        <TextView
+            android:id="@+id/tvLastSync"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Último sync: --"
+            android:textSize="12sp"
+            android:textColor="@color/text_secondary"
+            android:layout_marginTop="8dp"
+            android:layout_gravity="center_horizontal" />
 
     </LinearLayout>
 </ScrollView>

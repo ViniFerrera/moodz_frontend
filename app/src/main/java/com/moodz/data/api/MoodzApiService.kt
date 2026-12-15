@@ -25,4 +25,7 @@ interface MoodzApiService {
 
     @GET("history/{metric}")
     suspend fun getHistory(@Path("metric") metric: String): HistoryResponse
+
+    @GET("exercises/recent")
+    suspend fun getRecentExercises(@Query("limit") limit: Int = 10): List<ExerciseSessionResponse>
 }
