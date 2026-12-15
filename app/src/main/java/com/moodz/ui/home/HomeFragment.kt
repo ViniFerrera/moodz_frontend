@@ -47,10 +47,10 @@ class HomeFragment : Fragment() {
 
         binding.tvLastSync.text = "Último sync: ${syncManager.getLastSyncFormatted()}"
 
-        val samsungStatus = when {
-            !healthManager.isAvailable -> "Samsung Health: SDK não instalado"
-            healthManager.isConnected -> "Samsung Health: conectado"
-            else -> "Samsung Health: desconectado"
+        val samsungStatus = when (healthManager.connectionState.value) {
+            SamsungHealthManager.ConnectionState.READY -> "Samsung Health: conectado"
+            SamsungHealthManager.ConnectionState.PERMISSIONS_NEEDED -> "Samsung Health: permissão necessária"
+            SamsungHealthManager.ConnectionState.UNAVAILABLE -> "Samsung Health: não disponível"
         }
         binding.tvSamsungStatus.text = samsungStatus
     }
@@ -71,8 +71,8 @@ class HomeFragment : Fragment() {
                     "Sincronizado com sucesso!"
                 }
                 is SyncResult.NotAuthorized -> "Faça login novamente"
-                is SyncResult.SamsungHealthUnavailable -> "Adicione o Samsung Health SDK (app/libs/)"
-                is SyncResult.SamsungHealthNotConnected -> "Conecte o Samsung Health na aba Perfil"
+                is SyncResult.SamsungHealthUnavailable -> "Samsung Health não disponível neste dispositivo"
+                is SyncResult.PermissionsNotGranted -> "Conceda permissão ao Samsung Health (aba Perfil)"
                 is SyncResult.Error -> "Erro: ${result.message}"
             }
             Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG).show()

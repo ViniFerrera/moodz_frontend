@@ -12,27 +12,25 @@ class DailySyncWorker(context: Context, params: WorkerParameters) :
 
     override suspend fun doWork(): Result {
         Log.d(TAG, "DailySyncWorker iniciado")
-        val syncManager = SyncManager(applicationContext)
-
-        return when (val result = syncManager.sync()) {
+        return when (val result = SyncManager(applicationContext).sync()) {
             is SyncResult.Success -> {
-                Log.d(TAG, "Sync automático concluído: ${result.response.synced}")
+                Log.d(TAG, "Sync automático: ${result.response.synced}")
                 Result.success()
             }
             is SyncResult.NotAuthorized -> {
-                Log.w(TAG, "Usuário não autenticado, pulando sync")
+                Log.w(TAG, "Usuário não autenticado")
                 Result.failure()
             }
             is SyncResult.SamsungHealthUnavailable -> {
-                Log.w(TAG, "Samsung Health SDK não disponível")
+                Log.w(TAG, "Samsung Health não disponível")
                 Result.failure()
             }
-            is SyncResult.SamsungHealthNotConnected -> {
-                Log.w(TAG, "Samsung Health não conectado, tentando novamente em breve")
-                Result.retry()
+            is SyncResult.PermissionsNotGranted -> {
+                Log.w(TAG, "Permissões Samsung Health não concedidas — aguardando usuário")
+                Result.failure()
             }
             is SyncResult.Error -> {
-                Log.e(TAG, "Erro no sync: ${result.message}")
+                Log.e(TAG, "Erro: ${result.message}")
                 Result.retry()
             }
         }

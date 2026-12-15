@@ -1,90 +1,74 @@
 package com.moodz.data.samsung
 
+import android.app.Activity
 import android.content.Context
 import android.util.Log
+import com.samsung.android.sdk.health.data.HealthDataService
+import com.samsung.android.sdk.health.data.HealthDataStore
+import com.samsung.android.sdk.health.data.permission.AccessType
+import com.samsung.android.sdk.health.data.permission.Permission
+import com.samsung.android.sdk.health.data.request.DataTypes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/**
- * Gerencia a conexão com o app Samsung Health via SDK.
- *
- * SETUP: Adicione o Samsung Health Data SDK JAR em app/libs/
- * Download: https://developer.samsung.com/health/android/data/guide/int-reqs.html
- *
- * Se o SDK não estiver presente, o estado será UNAVAILABLE e o app funciona
- * normalmente sem sincronização Samsung Health.
- */
-class SamsungHealthManager private constructor(private val context: Context) {
+class SamsungHealthManager private constructor(context: Context) {
 
-    enum class ConnectionState { DISCONNECTED, CONNECTING, CONNECTED, UNAVAILABLE, FAILED }
+    enum class ConnectionState { READY, PERMISSIONS_NEEDED, UNAVAILABLE }
 
-    private val _connectionState = MutableStateFlow(ConnectionState.DISCONNECTED)
+    private val _connectionState = MutableStateFlow(ConnectionState.PERMISSIONS_NEEDED)
     val connectionState: StateFlow<ConnectionState> = _connectionState
 
-    // Referências ao SDK carregadas via reflection para não crashar se o JAR não existir
-    private var healthDataStore: Any? = null
-
-    val isConnected: Boolean
-        get() = _connectionState.value == ConnectionState.CONNECTED
-
-    val isAvailable: Boolean
-        get() = _connectionState.value != ConnectionState.UNAVAILABLE
-
-    fun connect() {
-        if (_connectionState.value == ConnectionState.CONNECTED ||
-            _connectionState.value == ConnectionState.CONNECTING) return
-
+    private val store: HealthDataStore? by lazy {
         try {
-            val storeClass = Class.forName("com.samsung.android.sdk.healthdata.HealthDataStore")
-            val listenerClass = Class.forName("com.samsung.android.sdk.healthdata.HealthDataStore\$ConnectionListener")
-
-            val listenerProxy = java.lang.reflect.Proxy.newProxyInstance(
-                listenerClass.classLoader,
-                arrayOf(listenerClass)
-            ) { _, method, _ ->
-                when (method.name) {
-                    "onConnected" -> {
-                        Log.d(TAG, "Samsung Health conectado")
-                        _connectionState.value = ConnectionState.CONNECTED
-                    }
-                    "onConnectionFailed" -> {
-                        Log.w(TAG, "Falha na conexão Samsung Health")
-                        _connectionState.value = ConnectionState.FAILED
-                    }
-                    "onDisconnected" -> {
-                        Log.d(TAG, "Samsung Health desconectado")
-                        _connectionState.value = ConnectionState.DISCONNECTED
-                    }
-                }
-                null
-            }
-
-            val constructor = storeClass.getConstructor(Context::class.java, listenerClass)
-            healthDataStore = constructor.newInstance(context, listenerProxy)
-
-            _connectionState.value = ConnectionState.CONNECTING
-            storeClass.getMethod("connectService").invoke(healthDataStore)
-
-        } catch (e: ClassNotFoundException) {
-            Log.w(TAG, "Samsung Health SDK não encontrado. Coloque o JAR em app/libs/")
-            _connectionState.value = ConnectionState.UNAVAILABLE
+            HealthDataService.getStore(context.applicationContext)
         } catch (e: Exception) {
-            Log.e(TAG, "Erro ao conectar Samsung Health: ${e.message}")
-            _connectionState.value = ConnectionState.FAILED
+            Log.e(TAG, "Samsung Health indisponível: ${e.message}")
+            _connectionState.value = ConnectionState.UNAVAILABLE
+            null
         }
     }
 
-    fun disconnect() {
-        try {
-            healthDataStore?.let { store ->
-                store.javaClass.getMethod("disconnectService").invoke(store)
-            }
-        } catch (_: Exception) {}
-        healthDataStore = null
-        _connectionState.value = ConnectionState.DISCONNECTED
+    val isAvailable: Boolean get() = _connectionState.value != ConnectionState.UNAVAILABLE
+
+    fun getStore(): HealthDataStore? = store
+
+    suspend fun checkPermissions(): Boolean {
+        val s = store ?: return false
+        return try {
+            val needed = requiredPermissions()
+            val granted = s.getGrantedPermissions(needed)
+            val hasAll = granted.containsAll(needed)
+            _connectionState.value = if (hasAll) ConnectionState.READY else ConnectionState.PERMISSIONS_NEEDED
+            hasAll
+        } catch (e: Exception) {
+            Log.w(TAG, "Erro ao verificar permissões: ${e.message}")
+            false
+        }
     }
 
-    fun getStore(): Any? = healthDataStore
+    suspend fun requestPermissions(activity: Activity): Boolean {
+        val s = store ?: return false
+        return try {
+            val needed = requiredPermissions()
+            val granted = s.requestPermissions(needed, activity)
+            val hasAll = granted.containsAll(needed)
+            _connectionState.value = if (hasAll) ConnectionState.READY else ConnectionState.PERMISSIONS_NEEDED
+            hasAll
+        } catch (e: Exception) {
+            Log.e(TAG, "Erro ao solicitar permissões: ${e.message}")
+            false
+        }
+    }
+
+    private fun requiredPermissions(): Set<Permission> = setOf(
+        Permission.of(DataTypes.EXERCISE, AccessType.READ),
+        Permission.of(DataTypes.HEART_RATE, AccessType.READ),
+        Permission.of(DataTypes.SLEEP, AccessType.READ),
+        Permission.of(DataTypes.BLOOD_OXYGEN, AccessType.READ),
+        Permission.of(DataTypes.BODY_COMPOSITION, AccessType.READ),
+        Permission.of(DataTypes.STEPS, AccessType.READ),
+        Permission.of(DataTypes.ACTIVITY_SUMMARY, AccessType.READ),
+    )
 
     companion object {
         private const val TAG = "SamsungHealthManager"

@@ -15,7 +15,7 @@ sealed class SyncResult {
     data class Error(val message: String) : SyncResult()
     object NotAuthorized : SyncResult()
     object SamsungHealthUnavailable : SyncResult()
-    object SamsungHealthNotConnected : SyncResult()
+    object PermissionsNotGranted : SyncResult()
 }
 
 class SyncManager(private val context: Context) {
@@ -25,19 +25,11 @@ class SyncManager(private val context: Context) {
     private val prefs = context.getSharedPreferences("moodz_sync", Context.MODE_PRIVATE)
 
     suspend fun sync(): SyncResult {
-        val token = tokenManager.getToken()
-            ?: return SyncResult.NotAuthorized
+        val token = tokenManager.getToken() ?: return SyncResult.NotAuthorized
 
-        if (!healthManager.isAvailable) {
-            return SyncResult.SamsungHealthUnavailable
-        }
+        val store = healthManager.getStore() ?: return SyncResult.SamsungHealthUnavailable
 
-        if (!healthManager.isConnected) {
-            return SyncResult.SamsungHealthNotConnected
-        }
-
-        val store = healthManager.getStore()
-            ?: return SyncResult.SamsungHealthNotConnected
+        if (!healthManager.checkPermissions()) return SyncResult.PermissionsNotGranted
 
         return try {
             val lastSyncMs = prefs.getLong(KEY_LAST_SYNC, System.currentTimeMillis() - SEVEN_DAYS_MS)
@@ -45,12 +37,10 @@ class SyncManager(private val context: Context) {
             val payload = reader.readAll(sinceMs = lastSyncMs)
 
             val response = RetrofitClient.create(token).sync(payload)
-
             prefs.edit().putLong(KEY_LAST_SYNC, System.currentTimeMillis()).apply()
 
             Log.d(TAG, "Sync concluído: ${response.synced}")
             SyncResult.Success(response)
-
         } catch (e: Exception) {
             Log.e(TAG, "Erro no sync: ${e.message}")
             SyncResult.Error(e.message ?: "Erro desconhecido")

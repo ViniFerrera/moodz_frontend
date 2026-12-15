@@ -1,254 +1,210 @@
 package com.moodz.data.samsung
 
 import android.util.Log
+import com.samsung.android.sdk.health.data.HealthDataStore
+import com.samsung.android.sdk.health.data.helper.aggregate
+import com.samsung.android.sdk.health.data.helper.read
+import com.samsung.android.sdk.health.data.request.*
 import com.moodz.domain.models.*
-import kotlinx.coroutines.suspendCancellableCoroutine
-import java.text.SimpleDateFormat
-import java.util.*
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
-/**
- * Lê dados do Samsung Health via SDK.
- * Requer que o SamsungHealthManager esteja conectado.
- */
-class SamsungHealthReader(private val store: Any) {
+class SamsungHealthReader(private val store: HealthDataStore) {
 
-    private val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-    private val isoFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault())
+    private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+    private val isoFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")
+    private val zone = ZoneId.systemDefault()
 
     suspend fun readAll(sinceMs: Long): SyncRequest {
-        val endMs = System.currentTimeMillis()
+        val start = LocalDateTime.ofInstant(Instant.ofEpochMilli(sinceMs), zone)
+        val end = LocalDateTime.now(zone)
+
         return SyncRequest(
-            last_sync = isoFormat.format(Date(sinceMs)),
-            activity = readActivity(sinceMs, endMs),
-            exercise_sessions = readExercises(sinceMs, endMs),
-            sleep = readSleep(sinceMs, endMs),
-            health_metrics = readHealthMetrics(sinceMs, endMs),
-            body_composition = readBodyComposition(sinceMs, endMs)
+            last_sync = isoFormat.format(start),
+            activity = readActivity(start, end),
+            exercise_sessions = readExercises(start, end),
+            sleep = readSleep(start, end),
+            health_metrics = readHealthMetrics(start, end),
+            body_composition = readBodyComposition(start, end)
         )
     }
 
-    private suspend fun readActivity(startMs: Long, endMs: Long): List<ActivityItem> =
-        readHealthData(
-            dataType = "com.samsung.shealth.step_daily_trend",
-            startField = "start_time",
-            endField = "end_time",
-            startMs = startMs,
-            endMs = endMs
-        ) { data ->
-            ActivityItem(
-                date = dateFormat.format(Date(getLongField(data, "start_time"))),
-                steps = getIntField(data, "count"),
-                calories_burned = getFloatField(data, "calorie")?.toDouble(),
-                distance_meters = getFloatField(data, "distance")?.toDouble(),
-                active_time_minutes = getLongField(data, "active_time")?.let { (it / 60000).toInt() }
-            )
-        }
+    private suspend fun readActivity(start: LocalDateTime, end: LocalDateTime): List<ActivityItem> {
+        val filter = LocalTimeFilter.of(start, end)
+        val group = LocalTimeGroup.of(LocalTimeGroupUnit.DAILY, 1)
 
-    private suspend fun readExercises(startMs: Long, endMs: Long): List<ExerciseItem> =
-        readHealthData(
-            dataType = "com.samsung.shealth.exercise",
-            startField = "start_time",
-            endField = "end_time",
-            startMs = startMs,
-            endMs = endMs
-        ) { data ->
-            val start = getLongField(data, "start_time")
-            val end = getLongField(data, "end_time")
-            val durationMs = if (start != null && end != null) end - start else null
-            ExerciseItem(
-                started_at = start?.let { isoFormat.format(Date(it)) },
-                ended_at = end?.let { isoFormat.format(Date(it)) },
-                type = mapExerciseType(getIntField(data, "exercise_type") ?: 0),
-                duration_minutes = durationMs?.let { (it / 60000).toInt() },
-                calories = getFloatField(data, "calorie")?.toDouble(),
-                avg_heart_rate = getIntField(data, "mean_heart_rate"),
-                max_heart_rate = getIntField(data, "max_heart_rate")
-            )
-        }
+        val stepsMap = mutableMapOf<String, Long>()
+        val caloriesMap = mutableMapOf<String, Float>()
+        val distanceMap = mutableMapOf<String, Float>()
+        val activeTimeMap = mutableMapOf<String, Long>()
 
-    private suspend fun readSleep(startMs: Long, endMs: Long): List<SleepItem> =
-        readHealthData(
-            dataType = "com.samsung.shealth.sleep",
-            startField = "start_time",
-            endField = "end_time",
-            startMs = startMs,
-            endMs = endMs
-        ) { data ->
-            val start = getLongField(data, "start_time") ?: return@readHealthData null
-            val end = getLongField(data, "end_time") ?: return@readHealthData null
-            val totalMs = end - start
-            SleepItem(
-                date = dateFormat.format(Date(start)),
-                total_minutes = (totalMs / 60000).toInt(),
-                deep_minutes = getIntField(data, "deep_sleep_duration"),
-                rem_minutes = getIntField(data, "rem_sleep_duration"),
-                light_minutes = getIntField(data, "light_sleep_duration"),
-                awake_minutes = getIntField(data, "awake_duration"),
-                sleep_score = getIntField(data, "sleep_score")
-            )
-        }
-
-    private suspend fun readHealthMetrics(startMs: Long, endMs: Long): List<HealthMetricItem> {
-        val heartRates = readHealthData(
-            dataType = "com.samsung.shealth.heart_rate",
-            startField = "start_time",
-            endField = "end_time",
-            startMs = startMs,
-            endMs = endMs
-        ) { data ->
-            val t = getLongField(data, "start_time") ?: return@readHealthData null
-            HealthMetricItem(
-                measured_at = isoFormat.format(Date(t)),
-                heart_rate = getIntField(data, "heart_rate"),
-                spo2 = null,
-                stress_level = null,
-                systolic_bp = null,
-                diastolic_bp = null
-            )
-        }
-
-        val spo2List = readHealthData(
-            dataType = "com.samsung.shealth.oxygen_saturation",
-            startField = "start_time",
-            endField = "end_time",
-            startMs = startMs,
-            endMs = endMs
-        ) { data ->
-            val t = getLongField(data, "start_time") ?: return@readHealthData null
-            HealthMetricItem(
-                measured_at = isoFormat.format(Date(t)),
-                heart_rate = null,
-                spo2 = getFloatField(data, "spo2")?.toDouble(),
-                stress_level = null,
-                systolic_bp = null,
-                diastolic_bp = null
-            )
-        }
-
-        val stressList = readHealthData(
-            dataType = "com.samsung.shealth.stress",
-            startField = "start_time",
-            endField = "end_time",
-            startMs = startMs,
-            endMs = endMs
-        ) { data ->
-            val t = getLongField(data, "start_time") ?: return@readHealthData null
-            HealthMetricItem(
-                measured_at = isoFormat.format(Date(t)),
-                heart_rate = null,
-                spo2 = null,
-                stress_level = getIntField(data, "score"),
-                systolic_bp = null,
-                diastolic_bp = null
-            )
-        }
-
-        return heartRates + spo2List + stressList
-    }
-
-    private suspend fun readBodyComposition(startMs: Long, endMs: Long): List<BodyCompositionItem> =
-        readHealthData(
-            dataType = "com.samsung.shealth.weight",
-            startField = "start_time",
-            endField = "end_time",
-            startMs = startMs,
-            endMs = endMs
-        ) { data ->
-            val t = getLongField(data, "start_time") ?: return@readHealthData null
-            BodyCompositionItem(
-                measured_at = isoFormat.format(Date(t)),
-                weight_kg = getFloatField(data, "weight")?.toDouble(),
-                bmi = getFloatField(data, "bmi")?.toDouble(),
-                body_fat_pct = getFloatField(data, "body_fat")?.toDouble(),
-                muscle_mass_kg = getFloatField(data, "skeletal_muscle_mass")?.toDouble()
-            )
-        }
-
-    // ── Utilitários de reflexão ────────────────────────────────────────────────
-
-    private suspend fun <T> readHealthData(
-        dataType: String,
-        startField: String,
-        endField: String,
-        startMs: Long,
-        endMs: Long,
-        transform: (Any) -> T?
-    ): List<T> = suspendCancellableCoroutine { cont ->
-        try {
-            val resolverClass = Class.forName("com.samsung.android.sdk.healthdata.HealthDataResolver")
-            val requestBuilderClass = Class.forName("com.samsung.android.sdk.healthdata.HealthDataResolver\$ReadRequest\$Builder")
-
-            val builder = requestBuilderClass.getDeclaredConstructor().newInstance()
-            requestBuilderClass.getMethod("setDataType", String::class.java).invoke(builder, dataType)
-            requestBuilderClass.getMethod(
-                "setLocalTimeRange", String::class.java, String::class.java, Long::class.java, Long::class.java
-            ).invoke(builder, startField, endField, startMs, endMs)
-
-            val request = requestBuilderClass.getMethod("build").invoke(builder)
-            val resolver = resolverClass.getConstructor(
-                Class.forName("com.samsung.android.sdk.healthdata.HealthDataStore"),
-                Class.forName("android.os.Handler").also { /* nullable */ }::class.java
-            ).newInstance(store, null)
-
-            val resultListenerClass = Class.forName("com.samsung.android.sdk.healthdata.HealthResultHolder\$ResultListener")
-
-            val listenerProxy = java.lang.reflect.Proxy.newProxyInstance(
-                resultListenerClass.classLoader,
-                arrayOf(resultListenerClass)
-            ) { _, _, args ->
-                val result = args?.get(0) ?: return@newProxyInstance null
-                try {
-                    val items = mutableListOf<T>()
-                    val iteratorMethod = result.javaClass.getMethod("iterator")
-                    val iter = iteratorMethod.invoke(result) as Iterator<*>
-                    while (iter.hasNext()) {
-                        val row = iter.next() ?: continue
-                        transform(row)?.let { items.add(it) }
-                    }
-                    result.javaClass.getMethod("close").invoke(result)
-                    if (cont.isActive) cont.resume(items)
-                } catch (e: Exception) {
-                    Log.e(TAG, "Erro ao processar dados $dataType: ${e.message}")
-                    if (cont.isActive) cont.resume(emptyList())
+        safeRead("passos") {
+            store.aggregate(DataTypes.STEPS.TOTAL) { setLocalTimeFilterWithGroup(filter, group) }
+                .dataList.forEach { d ->
+                    stepsMap[dateFormat.format(d.startLocalDateTime)] = (d.value as? Long) ?: 0L
                 }
-                null
-            }
+        }
 
-            val readResult = resolverClass.getMethod("read", request.javaClass).invoke(resolver, request)
-            readResult.javaClass.getMethod("setResultListener", resultListenerClass)
-                .invoke(readResult, listenerProxy)
+        safeRead("calorias") {
+            store.aggregate(DataTypes.ACTIVITY_SUMMARY.TOTAL_CALORIES_BURNED) { setLocalTimeFilterWithGroup(filter, group) }
+                .dataList.forEach { d ->
+                    caloriesMap[dateFormat.format(d.startLocalDateTime)] = (d.value as? Float) ?: 0f
+                }
+        }
 
-        } catch (e: ClassNotFoundException) {
-            if (cont.isActive) cont.resume(emptyList())
-        } catch (e: Exception) {
-            Log.e(TAG, "Erro ao ler $dataType: ${e.message}")
-            if (cont.isActive) cont.resume(emptyList())
+        safeRead("distância") {
+            store.aggregate(DataTypes.ACTIVITY_SUMMARY.TOTAL_DISTANCE) { setLocalTimeFilterWithGroup(filter, group) }
+                .dataList.forEach { d ->
+                    distanceMap[dateFormat.format(d.startLocalDateTime)] = (d.value as? Float) ?: 0f
+                }
+        }
+
+        safeRead("tempo ativo") {
+            store.aggregate(DataTypes.ACTIVITY_SUMMARY.TOTAL_ACTIVE_TIME) { setLocalTimeFilterWithGroup(filter, group) }
+                .dataList.forEach { d ->
+                    (d.value as? Duration)?.let {
+                        activeTimeMap[dateFormat.format(d.startLocalDateTime)] = it.toMinutes()
+                    }
+                }
+        }
+
+        val dates = (stepsMap.keys + caloriesMap.keys + distanceMap.keys).distinct()
+        return dates.map { date ->
+            ActivityItem(
+                date = date,
+                steps = stepsMap[date]?.toInt(),
+                calories_burned = caloriesMap[date]?.toDouble(),
+                distance_meters = distanceMap[date]?.toDouble(),
+                active_time_minutes = activeTimeMap[date]?.toInt()
+            )
         }
     }
 
-    private fun getLongField(data: Any, field: String): Long? = try {
-        data.javaClass.getMethod("getLong", String::class.java).invoke(data, field) as? Long
-    } catch (_: Exception) { null }
+    private suspend fun readExercises(start: LocalDateTime, end: LocalDateTime): List<ExerciseItem> {
+        val filter = LocalTimeFilter.of(start, end)
+        return safeReadList("exercícios") {
+            store.read(DataTypes.EXERCISE) { setLocalTimeFilter(filter) }
+                .dataList.flatMap { point ->
+                    (point.getValue(DataTypes.EXERCISE.SESSIONS) ?: emptyList()).map { session ->
+                        ExerciseItem(
+                            started_at = session.startTime?.toLocalIso(),
+                            ended_at = session.endTime?.toLocalIso(),
+                            type = mapExerciseType(session.exerciseType),
+                            duration_minutes = session.duration?.toMinutes()?.toInt(),
+                            calories = session.calories.toDouble().takeIf { it > 0 },
+                            avg_heart_rate = session.meanHeartRate?.toInt(),
+                            max_heart_rate = session.maxHeartRate?.toInt()
+                        )
+                    }
+                }
+        }
+    }
 
-    private fun getIntField(data: Any, field: String): Int? = try {
-        data.javaClass.getMethod("getInt", String::class.java).invoke(data, field) as? Int
-    } catch (_: Exception) { null }
+    private suspend fun readSleep(start: LocalDateTime, end: LocalDateTime): List<SleepItem> {
+        val filter = LocalTimeFilter.of(start, end)
+        return safeReadList("sono") {
+            store.read(DataTypes.SLEEP) { setLocalTimeFilter(filter) }
+                .dataList.mapNotNull { point ->
+                    val sessions = point.getValue(DataTypes.SLEEP.SESSIONS) ?: return@mapNotNull null
+                    val score = point.getValue(DataTypes.SLEEP.SLEEP_SCORE)
+                    val session = sessions.firstOrNull() ?: return@mapNotNull null
 
-    private fun getFloatField(data: Any, field: String): Float? = try {
-        data.javaClass.getMethod("getFloat", String::class.java).invoke(data, field) as? Float
-    } catch (_: Exception) { null }
+                    fun stageMinutes(type: DataType.SleepType.StageType) =
+                        (session.stages ?: emptyList())
+                            .filter { it.stage == type }
+                            .sumOf { Duration.between(it.startTime, it.endTime).toMinutes() }.toInt()
 
-    private fun mapExerciseType(type: Int): String = when (type) {
-        1001 -> "caminhada"
-        1002 -> "corrida"
-        1003 -> "ciclismo"
-        10007 -> "natação"
-        10003 -> "musculação"
-        11007 -> "yoga"
-        11019 -> "pilates"
-        else -> "outro"
+                    SleepItem(
+                        date = dateFormat.format(LocalDateTime.ofInstant(session.startTime, zone)),
+                        total_minutes = session.duration?.toMinutes()?.toInt(),
+                        deep_minutes = stageMinutes(DataType.SleepType.StageType.DEEP).takeIf { it > 0 },
+                        rem_minutes = stageMinutes(DataType.SleepType.StageType.REM).takeIf { it > 0 },
+                        light_minutes = stageMinutes(DataType.SleepType.StageType.LIGHT).takeIf { it > 0 },
+                        awake_minutes = stageMinutes(DataType.SleepType.StageType.AWAKE).takeIf { it > 0 },
+                        sleep_score = score
+                    )
+                }
+        }
+    }
+
+    private suspend fun readHealthMetrics(start: LocalDateTime, end: LocalDateTime): List<HealthMetricItem> {
+        val filter = LocalTimeFilter.of(start, end)
+        val items = mutableListOf<HealthMetricItem>()
+
+        safeRead("frequência cardíaca") {
+            store.read(DataTypes.HEART_RATE) { setLocalTimeFilter(filter) }
+                .dataList.forEach { point ->
+                    items.add(HealthMetricItem(
+                        measured_at = point.startTime.toLocalIso(),
+                        heart_rate = point.getValue(DataTypes.HEART_RATE.HEART_RATE)?.toInt(),
+                        spo2 = null, stress_level = null,
+                        systolic_bp = null, diastolic_bp = null
+                    ))
+                }
+        }
+
+        safeRead("SpO2") {
+            store.read(DataTypes.BLOOD_OXYGEN) { setLocalTimeFilter(filter) }
+                .dataList.forEach { point ->
+                    items.add(HealthMetricItem(
+                        measured_at = point.startTime.toLocalIso(),
+                        heart_rate = null,
+                        spo2 = point.getValue(DataTypes.BLOOD_OXYGEN.OXYGEN_SATURATION)?.toDouble(),
+                        stress_level = null,
+                        systolic_bp = null, diastolic_bp = null
+                    ))
+                }
+        }
+
+        return items
+    }
+
+    private suspend fun readBodyComposition(start: LocalDateTime, end: LocalDateTime): List<BodyCompositionItem> {
+        val filter = LocalTimeFilter.of(start, end)
+        return safeReadList("composição corporal") {
+            store.read(DataTypes.BODY_COMPOSITION) { setLocalTimeFilter(filter) }
+                .dataList.map { point ->
+                    BodyCompositionItem(
+                        measured_at = point.startTime.toLocalIso(),
+                        weight_kg = point.getValue(DataTypes.BODY_COMPOSITION.WEIGHT)?.toDouble(),
+                        bmi = point.getValue(DataTypes.BODY_COMPOSITION.BODY_MASS_INDEX)?.toDouble(),
+                        body_fat_pct = point.getValue(DataTypes.BODY_COMPOSITION.BODY_FAT)?.toDouble(),
+                        muscle_mass_kg = point.getValue(DataTypes.BODY_COMPOSITION.SKELETAL_MUSCLE_MASS)?.toDouble()
+                    )
+                }
+        }
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private fun Instant.toLocalIso() = isoFormat.format(LocalDateTime.ofInstant(this, zone))
+
+    private fun mapExerciseType(type: DataType.ExerciseType.PredefinedExerciseType?): String = when (type) {
+        DataType.ExerciseType.PredefinedExerciseType.WALKING -> "caminhada"
+        DataType.ExerciseType.PredefinedExerciseType.RUNNING,
+        DataType.ExerciseType.PredefinedExerciseType.TRACK_RUNNING -> "corrida"
+        DataType.ExerciseType.PredefinedExerciseType.BIKING,
+        DataType.ExerciseType.PredefinedExerciseType.MOUNTAIN_BIKING -> "ciclismo"
+        DataType.ExerciseType.PredefinedExerciseType.POOL_SWIMMING -> "natação"
+        DataType.ExerciseType.PredefinedExerciseType.YOGA -> "yoga"
+        DataType.ExerciseType.PredefinedExerciseType.PILATES -> "pilates"
+        DataType.ExerciseType.PredefinedExerciseType.HIKING -> "trilha"
+        DataType.ExerciseType.PredefinedExerciseType.STAIR_CLIMBING -> "escada"
+        else -> type?.name?.lowercase()?.replace('_', ' ') ?: "outro"
+    }
+
+    private suspend fun safeRead(label: String, block: suspend () -> Unit) {
+        try { block() } catch (e: Exception) { Log.w(TAG, "Erro lendo $label: ${e.message}") }
+    }
+
+    private suspend fun <T> safeReadList(label: String, block: suspend () -> List<T>): List<T> {
+        return try { block() } catch (e: Exception) {
+            Log.w(TAG, "Erro lendo $label: ${e.message}")
+            emptyList()
+        }
     }
 
     companion object {
