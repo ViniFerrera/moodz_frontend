@@ -9,7 +9,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.snackbar.Snackbar
 import com.moodz.data.api.RetrofitClient
 import com.moodz.data.local.TokenManager
-import com.moodz.data.samsung.SamsungHealthManager
+import com.moodz.data.health.HealthConnectManager
 import com.moodz.databinding.FragmentHomeBinding
 import com.moodz.domain.models.TodaySummary
 import com.moodz.domain.sync.SyncManager
@@ -43,16 +43,16 @@ class HomeFragment : Fragment() {
 
     private fun updateSyncStatus() {
         val syncManager = SyncManager(requireContext())
-        val healthManager = SamsungHealthManager.getInstance(requireContext())
+        val healthManager = HealthConnectManager.getInstance(requireContext())
 
         binding.tvLastSync.text = "Último sync: ${syncManager.getLastSyncFormatted()}"
 
-        val samsungStatus = when (healthManager.connectionState.value) {
-            SamsungHealthManager.ConnectionState.READY -> "Samsung Health: conectado"
-            SamsungHealthManager.ConnectionState.PERMISSIONS_NEEDED -> "Samsung Health: permissão necessária"
-            SamsungHealthManager.ConnectionState.UNAVAILABLE -> "Samsung Health: não disponível"
+        val status = when (healthManager.availability()) {
+            HealthConnectManager.Availability.INSTALLED -> "Health Connect: pronto"
+            HealthConnectManager.Availability.UPDATE_REQUIRED -> "Health Connect: instalação necessária"
+            HealthConnectManager.Availability.NOT_SUPPORTED -> "Health Connect: não disponível"
         }
-        binding.tvSamsungStatus.text = samsungStatus
+        binding.tvSamsungStatus.text = status
     }
 
     private fun triggerManualSync() {
@@ -71,8 +71,8 @@ class HomeFragment : Fragment() {
                     "Sincronizado com sucesso!"
                 }
                 is SyncResult.NotAuthorized -> "Faça login novamente"
-                is SyncResult.SamsungHealthUnavailable -> "Samsung Health não disponível neste dispositivo"
-                is SyncResult.PermissionsNotGranted -> "Conceda permissão ao Samsung Health (aba Perfil)"
+                is SyncResult.HealthConnectUnavailable -> "Instale o Health Connect (aba Perfil)"
+                is SyncResult.PermissionsNotGranted -> "Conceda permissão ao Health Connect (aba Perfil)"
                 is SyncResult.Error -> "Erro: ${result.message}"
             }
             Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG).show()

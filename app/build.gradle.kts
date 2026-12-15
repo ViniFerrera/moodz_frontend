@@ -58,5 +58,5 @@ dependencies {
     implementation(libs.mpandroidchart)
     implementation(libs.work.runtime.ktx)
     implementation(libs.recyclerview)
-    implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar", "*.aar"))))
+    implementation(libs.health.connect)
 }

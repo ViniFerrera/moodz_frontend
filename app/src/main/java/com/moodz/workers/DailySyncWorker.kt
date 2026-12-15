@@ -21,12 +21,12 @@ class DailySyncWorker(context: Context, params: WorkerParameters) :
                 Log.w(TAG, "Usuário não autenticado")
                 Result.failure()
             }
-            is SyncResult.SamsungHealthUnavailable -> {
-                Log.w(TAG, "Samsung Health não disponível")
+            is SyncResult.HealthConnectUnavailable -> {
+                Log.w(TAG, "Health Connect não disponível")
                 Result.failure()
             }
             is SyncResult.PermissionsNotGranted -> {
-                Log.w(TAG, "Permissões Samsung Health não concedidas — aguardando usuário")
+                Log.w(TAG, "Permissões Health Connect não concedidas")
                 Result.failure()
             }
             is SyncResult.Error -> {

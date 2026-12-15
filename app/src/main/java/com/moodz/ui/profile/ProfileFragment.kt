@@ -1,28 +1,42 @@
 package com.moodz.ui.profile
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
+import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
+import com.moodz.data.health.HealthConnectManager
+import com.moodz.data.health.HealthConnectManager.Availability
 import com.moodz.data.local.TokenManager
-import com.moodz.data.samsung.SamsungHealthManager
-import com.moodz.data.samsung.SamsungHealthManager.ConnectionState
 import com.moodz.databinding.FragmentProfileBinding
 import com.moodz.domain.sync.SyncManager
 import com.moodz.ui.login.LoginActivity
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 class ProfileFragment : Fragment() {
 
     private var _binding: FragmentProfileBinding? = null
     private val binding get() = _binding!!
+
+    private val healthManager by lazy { HealthConnectManager.getInstance(requireContext()) }
+
+    // Launcher de permissões do Health Connect
+    private val permissionLauncher = registerForActivityResult(
+        PermissionController.createRequestPermissionResultContract()
+    ) { granted ->
+        if (granted.containsAll(healthManager.permissions)) {
+            Snackbar.make(binding.root, "Health Connect conectado! ✓", Snackbar.LENGTH_SHORT).show()
+        } else {
+            Snackbar.make(binding.root, "Algumas permissões não foram concedidas", Snackbar.LENGTH_LONG).show()
+        }
+        refreshStatus()
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -33,83 +47,67 @@ class ProfileFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        setupSamsungHealthSection()
+        binding.btnConnectSamsung.setOnClickListener { onConnectClick() }
         setupLogout()
     }
 
     override fun onResume() {
         super.onResume()
-        viewLifecycleOwner.lifecycleScope.launch {
-            SamsungHealthManager.getInstance(requireContext()).checkPermissions()
-        }
+        refreshStatus()
     }
 
-    private fun setupSamsungHealthSection() {
-        val healthManager = SamsungHealthManager.getInstance(requireContext())
-
-        viewLifecycleOwner.lifecycleScope.launch {
-            healthManager.connectionState.collectLatest { state ->
-                updateSamsungStatus(state, healthManager)
-            }
-        }
-
-        binding.btnConnectSamsung.setOnClickListener {
-            val state = healthManager.connectionState.value
-
-            if (!healthManager.isSamsungHealthInstalled()) {
+    private fun onConnectClick() {
+        when (healthManager.availability()) {
+            Availability.NOT_SUPPORTED -> {
                 MaterialAlertDialogBuilder(requireContext())
-                    .setTitle("Samsung Health não encontrado")
-                    .setMessage("O app Samsung Health não está instalado neste dispositivo. Instale pela Galaxy Store e tente novamente.")
+                    .setTitle("Health Connect não disponível")
+                    .setMessage("Seu dispositivo não suporta o Health Connect. Ele requer Android 8 ou superior.")
                     .setPositiveButton("OK", null)
                     .show()
-                return@setOnClickListener
             }
-
-            when (state) {
-                ConnectionState.READY -> {
-                    Snackbar.make(binding.root, "Samsung Health já está conectado ✓", Snackbar.LENGTH_SHORT).show()
-                }
-                ConnectionState.UNAVAILABLE -> {
-                    val error = healthManager.lastError ?: "Desconhecido"
-                    MaterialAlertDialogBuilder(requireContext())
-                        .setTitle("Erro ao conectar")
-                        .setMessage("O Samsung Health Data SDK retornou um erro.\n\nDetalhes: $error\n\nO app pode precisar ser registrado no Samsung Developer Portal.")
-                        .setPositiveButton("OK", null)
-                        .show()
-                }
-                ConnectionState.PERMISSIONS_NEEDED -> {
-                    viewLifecycleOwner.lifecycleScope.launch {
-                        binding.btnConnectSamsung.isEnabled = false
-                        binding.btnConnectSamsung.text = "Aguarde..."
-
-                        val granted = healthManager.requestPermissions(requireActivity())
-
-                        if (granted) {
-                            Snackbar.make(binding.root, "Samsung Health conectado!", Snackbar.LENGTH_SHORT).show()
-                        } else {
-                            val error = healthManager.lastError ?: "Permissão negada pelo usuário"
-                            MaterialAlertDialogBuilder(requireContext())
-                                .setTitle("Permissões não concedidas")
-                                .setMessage("Não foi possível conectar ao Samsung Health.\n\nMotivo: $error\n\nSe o app não abre a tela de permissão, pode ser necessário registrar o app no Samsung Developer Portal (developer.samsung.com/health).")
-                                .setPositiveButton("OK", null)
-                                .show()
-                        }
+            Availability.UPDATE_REQUIRED -> {
+                MaterialAlertDialogBuilder(requireContext())
+                    .setTitle("Instalar Health Connect")
+                    .setMessage("O app Health Connect precisa ser instalado/atualizado pela Play Store. Depois, abra o Samsung Health → Configurações → Health Connect e permita a sincronização.")
+                    .setPositiveButton("Abrir Play Store") { _, _ -> openPlayStore() }
+                    .setNegativeButton("Cancelar", null)
+                    .show()
+            }
+            Availability.INSTALLED -> {
+                lifecycleScope.launch {
+                    if (healthManager.hasAllPermissions()) {
+                        Snackbar.make(binding.root, "Já conectado ✓", Snackbar.LENGTH_SHORT).show()
+                    } else {
+                        permissionLauncher.launch(healthManager.permissions)
                     }
                 }
             }
         }
     }
 
-    private fun updateSamsungStatus(state: ConnectionState, healthManager: SamsungHealthManager) {
-        val (statusText, btnText) = when (state) {
-            ConnectionState.READY -> "Conectado ✓" to "Reconectar"
-            ConnectionState.PERMISSIONS_NEEDED -> "Permissão necessária" to "Conectar"
-            ConnectionState.UNAVAILABLE -> "Indisponível" to "Ver erro"
+    private fun refreshStatus() {
+        lifecycleScope.launch {
+            val statusText = when (healthManager.availability()) {
+                Availability.NOT_SUPPORTED -> "não suportado"
+                Availability.UPDATE_REQUIRED -> "instalação necessária"
+                Availability.INSTALLED ->
+                    if (healthManager.hasAllPermissions()) "conectado ✓" else "permissão necessária"
+            }
+            _binding?.tvSamsungStatus?.text = "Health Connect: $statusText"
+            _binding?.btnConnectSamsung?.text =
+                if (statusText == "conectado ✓") "Reconectar" else "Conectar"
+            _binding?.tvLastSync?.text = "Último sync: ${SyncManager(requireContext()).getLastSyncFormatted()}"
         }
-        binding.tvSamsungStatus.text = "Samsung Health: $statusText"
-        binding.btnConnectSamsung.text = btnText
-        binding.btnConnectSamsung.isEnabled = true
-        binding.tvLastSync.text = "Último sync: ${SyncManager(requireContext()).getLastSyncFormatted()}"
+    }
+
+    private fun openPlayStore() {
+        val pkg = HealthConnectManager.HEALTH_CONNECT_PACKAGE
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")))
+        } catch (_: Exception) {
+            startActivity(Intent(Intent.ACTION_VIEW,
+                Uri.parse("https://play.google.com/store/apps/details?id=$pkg")))
+        }
     }
 
     private fun setupLogout() {
