@@ -7,9 +7,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 
 object RetrofitClient {
 
-    // 10.0.2.2 acessa o host a partir do emulador Android
-    // Para dispositivo físico: use o IP da máquina na rede local (ex: 192.168.x.x)
-    private const val BASE_URL = "http://10.0.2.2:8001/"
+    private const val BASE_URL = "https://web-production-61481eca.up.railway.app/"
 
     fun create(token: String? = null): MoodzApiService {
         val logging = HttpLoggingInterceptor().apply {
