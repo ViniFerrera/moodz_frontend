@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Moodz</string>
+    <string name="label_home">Home</string>
+    <string name="label_activity">Atividade</string>
+    <string name="label_health">Saúde</string>
+    <string name="label_sleep">Sono</string>
+    <string name="label_profile">Perfil</string>
+    <string name="hint_email">Email</string>
+    <string name="hint_password">Senha</string>
+    <string name="btn_login">Entrar</string>
+    <string name="btn_sync">Sincronizar agora</string>
+    <string name="btn_logout">Sair da conta</string>
+</resources>

@@ -1,0 +1,39 @@
+package com.moodz.ui.login
+
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.moodz.data.api.RetrofitClient
+import com.moodz.domain.models.LoginRequest
+import kotlinx.coroutines.launch
+
+class LoginViewModel : ViewModel() {
+
+    private val _loginState = MutableLiveData<LoginState>()
+    val loginState: LiveData<LoginState> = _loginState
+
+    fun login(email: String, password: String) {
+        if (email.isBlank() || password.isBlank()) {
+            _loginState.value = LoginState.Error("Preencha email e senha")
+            return
+        }
+
+        _loginState.value = LoginState.Loading
+
+        viewModelScope.launch {
+            try {
+                val response = RetrofitClient.create().login(LoginRequest(email, password))
+                _loginState.value = LoginState.Success(response.access_token)
+            } catch (e: Exception) {
+                _loginState.value = LoginState.Error("Email ou senha incorretos")
+            }
+        }
+    }
+}
+
+sealed class LoginState {
+    object Loading : LoginState()
+    data class Success(val token: String) : LoginState()
+    data class Error(val message: String) : LoginState()
+}

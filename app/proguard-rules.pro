@@ -1,0 +1,3 @@
+-keep class com.moodz.domain.models.** { *; }
+-keepattributes Signature
+-keepattributes *Annotation*
