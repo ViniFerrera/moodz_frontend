@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moodz.data.api.RetrofitClient
 import com.moodz.domain.models.LoginRequest
+import com.moodz.domain.models.RegisterRequest
 import kotlinx.coroutines.launch
 
 class LoginViewModel : ViewModel() {
@@ -18,15 +19,30 @@ class LoginViewModel : ViewModel() {
             _loginState.value = LoginState.Error("Preencha email e senha")
             return
         }
-
         _loginState.value = LoginState.Loading
-
         viewModelScope.launch {
             try {
                 val response = RetrofitClient.create().login(LoginRequest(email, password))
                 _loginState.value = LoginState.Success(response.access_token)
             } catch (e: Exception) {
                 _loginState.value = LoginState.Error("Email ou senha incorretos")
+            }
+        }
+    }
+
+    fun register(email: String, password: String) {
+        if (email.isBlank() || password.length < 6) {
+            _loginState.value = LoginState.Error("Email válido e senha com mínimo 6 caracteres")
+            return
+        }
+        _loginState.value = LoginState.Loading
+        viewModelScope.launch {
+            try {
+                RetrofitClient.create().register(RegisterRequest(email, password))
+                val response = RetrofitClient.create().login(LoginRequest(email, password))
+                _loginState.value = LoginState.Success(response.access_token)
+            } catch (e: Exception) {
+                _loginState.value = LoginState.Error("Erro ao criar conta. Email já cadastrado?")
             }
         }
     }

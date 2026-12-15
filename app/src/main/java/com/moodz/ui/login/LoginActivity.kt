@@ -34,6 +34,12 @@ class LoginActivity : AppCompatActivity() {
             viewModel.login(email, password)
         }
 
+        binding.btnRegister.setOnClickListener {
+            val email = binding.etEmail.text.toString().trim()
+            val password = binding.etPassword.text.toString()
+            viewModel.register(email, password)
+        }
+
         viewModel.loginState.observe(this) { state ->
             when (state) {
                 is LoginState.Loading -> setLoading(true)
@@ -43,7 +49,7 @@ class LoginActivity : AppCompatActivity() {
                 }
                 is LoginState.Error -> {
                     setLoading(false)
-                    Snackbar.make(binding.root, state.message, Snackbar.LENGTH_SHORT).show()
+                    Snackbar.make(binding.root, state.message, Snackbar.LENGTH_LONG).show()
                 }
             }
         }
@@ -52,6 +58,7 @@ class LoginActivity : AppCompatActivity() {
     private fun setLoading(loading: Boolean) {
         binding.progressBar.visibility = if (loading) View.VISIBLE else View.GONE
         binding.btnLogin.isEnabled = !loading
+        binding.btnRegister.isEnabled = !loading
     }
 
     private fun goToMain() {
