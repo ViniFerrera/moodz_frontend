@@ -5,6 +5,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moodz.data.api.RetrofitClient
+import com.moodz.domain.models.GoogleAuthRequest
 import com.moodz.domain.models.LoginRequest
 import com.moodz.domain.models.RegisterRequest
 import kotlinx.coroutines.launch
@@ -28,6 +29,22 @@ class LoginViewModel : ViewModel() {
                 _loginState.value = LoginState.Error("Email ou senha incorretos")
             }
         }
+    }
+
+    fun loginWithGoogle(idToken: String) {
+        _loginState.value = LoginState.Loading
+        viewModelScope.launch {
+            try {
+                val response = RetrofitClient.create().loginWithGoogle(GoogleAuthRequest(idToken))
+                _loginState.value = LoginState.Success(response.access_token)
+            } catch (e: Exception) {
+                _loginState.value = LoginState.Error("Falha no login com Google")
+            }
+        }
+    }
+
+    fun setError(message: String) {
+        _loginState.value = LoginState.Error(message)
     }
 
     fun register(email: String, password: String) {

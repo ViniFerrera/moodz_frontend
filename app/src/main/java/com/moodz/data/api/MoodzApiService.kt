@@ -11,6 +11,9 @@ interface MoodzApiService {
     @POST("auth/login")
     suspend fun login(@Body body: LoginRequest): TokenResponse
 
+    @POST("auth/google")
+    suspend fun loginWithGoogle(@Body body: GoogleAuthRequest): TokenResponse
+
     @POST("sync")
     suspend fun sync(@Body body: SyncRequest): SyncResponse
 

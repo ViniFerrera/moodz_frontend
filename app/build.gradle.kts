@@ -59,4 +59,7 @@ dependencies {
     implementation(libs.work.runtime.ktx)
     implementation(libs.recyclerview)
     implementation(libs.health.connect)
+    implementation(libs.credentials)
+    implementation(libs.credentials.play.services)
+    implementation(libs.googleid)
 }

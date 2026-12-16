@@ -10,4 +10,7 @@
     <string name="btn_login">Entrar</string>
     <string name="btn_sync">Sincronizar agora</string>
     <string name="btn_logout">Sair da conta</string>
+    <string name="btn_google">Entrar com Google</string>
+    <!-- Web Client ID do Google (crie no Google Cloud Console → OAuth → Web application). -->
+    <string name="google_web_client_id">COLE_AQUI_O_WEB_CLIENT_ID.apps.googleusercontent.com</string>
 </resources>
